@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StitchMaps — Human-Centric Route Exchange</title>
+    <!-- Google Fonts: Outfit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <!-- Leaflet Custom Style Sheet -->
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+    <!-- Main Container -->
+    <div class="app-container">
+        
+        <!-- Fullscreen Leaflet Map -->
+        <div id="map"></div>
+
+        <!-- Floating Basemap Switcher Widget -->
+        <div class="basemap-switcher glassmorphic" style="position: absolute; top: 80px; right: 20px; z-index: 1000; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; border: 1px solid var(--border-color);">
+            <span style="font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 2px; text-align: center;">Map View</span>
+            <button class="btn btn-secondary btn-sm active-basemap" id="basemap-streets" style="font-size: 11px; padding: 6px 12px; border-radius: 6px; width: 115px; text-align: left; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.2);">
+                <i class="fa-solid fa-map"></i> Street Map
+            </button>
+            <button class="btn btn-secondary btn-sm" id="basemap-dark" style="font-size: 11px; padding: 6px 12px; border-radius: 6px; width: 115px; text-align: left; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.2);">
+                <i class="fa-solid fa-moon"></i> Dark Mode
+            </button>
+            <button class="btn btn-secondary btn-sm" id="basemap-satellite" style="font-size: 11px; padding: 6px 12px; border-radius: 6px; width: 115px; text-align: left; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.2);">
+                <i class="fa-solid fa-earth-asia"></i> Satellite
+            </button>
+        </div>
+
+        <!-- Sleek Floating Glassmorphic Sidebar -->
+        <aside class="sidebar glassmorphic">
+            <!-- Sidebar Header / Branding -->
+            <div class="sidebar-header">
+                <div class="brand">
+                    <div class="brand-logo"><i class="fa-solid fa-route"></i></div>
+                    <div class="brand-text">
+                        <h1>StitchMaps</h1>
+                        <span>Route Exchange</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Location Presets Selector -->
+            <div class="presets-section" style="padding: 14px 16px; border-bottom: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 8px;">
+                <span class="preset-label" style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); display: flex; align-items: center; gap: 6px;"><i class="fa-solid fa-map-location-dot"></i> Preset Areas</span>
+                <div class="presets-container" style="display: flex; gap: 8px;">
+                    <button class="btn btn-preset active" id="preset-boston" style="flex: 1; font-size: 12px; padding: 6px 10px; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.03); cursor: pointer; color: var(--text-primary); transition: var(--transition-smooth);">
+                        🇺🇸 Boston
+                    </button>
+                    <button class="btn btn-preset" id="preset-hyderabad" style="flex: 1; font-size: 12px; padding: 6px 10px; border-radius: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.03); cursor: pointer; color: var(--text-primary); transition: var(--transition-smooth);">
+                        🇮🇳 Hyderabad
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sidebar Navigation Tabs -->
+            <nav class="sidebar-nav">
+                <button class="nav-tab active" data-tab="explore">
+                    <i class="fa-solid fa-compass"></i> Explore
+                </button>
+                <button class="nav-tab" data-tab="draw">
+                    <i class="fa-solid fa-pen-nib"></i> Draw
+                </button>
+                <button class="nav-tab" data-tab="stitch">
+                    <i class="fa-solid fa-circle-nodes"></i> Stitch
+                </button>
+                <button class="nav-tab" data-tab="directions">
+                    <i class="fa-solid fa-diamond-turn-right"></i> Navigate
+                </button>
+            </nav>
+
+            <!-- Sidebar Tab Contents -->
+            <div class="sidebar-content">
+                
+                <!-- Tab: Explore -->
+                <section class="tab-panel active" id="panel-explore">
+                    <!-- Explore Home View (Search & Lists) -->
+                    <div id="explore-home-view">
+                        <div class="search-box">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="tag-search" placeholder="Search by tag or path name...">
+                        </div>
+                        
+                        <!-- Popular Tag Filters -->
+                        <div class="quick-tags" id="explore-quick-tags" style="display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; padding: 0 4px;">
+                            <button class="tag-pill" data-tag="scenic" style="font-size: 11px; padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.05); color: var(--text-secondary); cursor: pointer; transition: var(--transition-smooth);">#scenic</button>
+                            <button class="tag-pill" data-tag="shaded" style="font-size: 11px; padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.05); color: var(--text-secondary); cursor: pointer; transition: var(--transition-smooth);">#shaded</button>
+                            <button class="tag-pill" data-tag="quiet" style="font-size: 11px; padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.05); color: var(--text-secondary); cursor: pointer; transition: var(--transition-smooth);">#quiet</button>
+                            <button class="tag-pill" data-tag="wellLit" style="font-size: 11px; padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.05); color: var(--text-secondary); cursor: pointer; transition: var(--transition-smooth);">#wellLit</button>
+                            <button class="tag-pill" data-tag="busy" style="font-size: 11px; padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border-color); background: rgba(255, 255, 255, 0.05); color: var(--text-secondary); cursor: pointer; transition: var(--transition-smooth);">#busy</button>
+                        </div>
+                        
+                        <div class="list-section">
+                            <div class="section-title">
+                                <h3>Segments</h3>
+                                <span class="badge" id="segment-count">0</span>
+                            </div>
+                            <div class="card-list" id="explore-segments-list">
+                                <!-- Dynamically loaded segment cards -->
+                                <div class="empty-state">Loading segments...</div>
+                            </div>
+                        </div>
+
+                        <div class="list-section" style="margin-top: 24px;">
+                            <div class="section-title">
+                                <h3>Stitched Routes</h3>
+                                <span class="badge" id="route-count">0</span>
+                            </div>
+                            <div class="card-list" id="explore-routes-list">
+                                <!-- Dynamically loaded route cards -->
+                                <div class="empty-state">Loading routes...</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Details View (Upvotes & Comments) -->
+                    <div id="explore-details-view" class="hidden">
+                        <button class="btn btn-secondary btn-sm" id="btn-details-back" style="margin-bottom: 16px;">
+                            <i class="fa-solid fa-arrow-left"></i> Back to List
+                        </button>
+                        
+                        <div class="details-header">
+                            <h2 id="details-title" style="font-family: var(--font-heading); font-size: 18px; font-weight: 700;">Path Name</h2>
+                            <p id="details-desc" style="margin-top: 8px; font-size: 13px; color: var(--text-secondary); line-height: 1.4;"></p>
+                            <div class="tags-container" id="details-tags" style="margin-top: 8px;"></div>
+                        </div>
+
+                        <div class="details-actions" style="margin-top: 16px; display: flex; align-items: center; justify-content: space-between;">
+                            <button class="btn btn-secondary" id="btn-upvote">
+                                <i class="fa-regular fa-heart" id="upvote-icon"></i>
+                                <span id="details-upvote-count">0</span> Upvotes
+                            </button>
+                            <span class="badge badge-primary" id="details-meta-type">Segment</span>
+                        </div>
+
+                        <!-- Route Stats & Start Sim Button -->
+                        <div class="route-stats-summary" style="margin-top: 18px; padding: 12px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); border-radius: 8px; display: flex; flex-direction: column; gap: 10px;">
+                            <div style="display: flex; justify-content: space-around; text-align: center;">
+                                <div>
+                                    <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Distance</div>
+                                    <div id="details-stat-distance" style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin-top: 2px;">0.0 km</div>
+                                </div>
+                                <div style="border-left: 1px solid var(--border-color);"></div>
+                                <div>
+                                    <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Walk Time</div>
+                                    <div id="details-stat-time" style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin-top: 2px;">0 mins</div>
+                                </div>
+                            </div>
+                            <button class="btn btn-primary w-full" id="btn-start-walk-sim" style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; font-weight: 600;">
+                                <i class="fa-solid fa-person-walking"></i> Start Walk Simulator
+                            </button>
+                        </div>
+
+                        <!-- Qualitative Scorecard -->
+                        <div class="scorecard-section" style="margin-top: 20px;">
+                            <h4 style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 8px;">Qualitative Scorecard</h4>
+                            <div style="display: flex; flex-direction: column; gap: 8px;">
+                                <div class="score-item">
+                                    <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 2px;">
+                                        <span><i class="fa-solid fa-mountain-sun" style="color: #a78bfa; margin-right: 4px;"></i> Scenic Index</span>
+                                        <span id="score-val-scenic">0%</span>
+                                    </div>
+                                    <div style="height: 6px; background: rgba(255, 255, 255, 0.05); border-radius: 3px; overflow: hidden;">
+                                        <div id="score-bar-scenic" style="height: 100%; width: 0%; background: #8b5cf6; border-radius: 3px; transition: width 0.5s ease-out;"></div>
+                                    </div>
+                                </div>
+                                <div class="score-item">
+                                    <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 2px;">
+                                        <span><i class="fa-solid fa-tree" style="color: #34d399; margin-right: 4px;"></i> Shade & Greenery</span>
+                                        <span id="score-val-shade">0%</span>
+                                    </div>
+                                    <div style="height: 6px; background: rgba(255, 255, 255, 0.05); border-radius: 3px; overflow: hidden;">
+                                        <div id="score-bar-shade" style="height: 100%; width: 0%; background: #10b981; border-radius: 3px; transition: width 0.5s ease-out;"></div>
+                                    </div>
+                                </div>
+                                <div class="score-item">
+                                    <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 2px;">
+                                        <span><i class="fa-solid fa-volume-xmark" style="color: #60a5fa; margin-right: 4px;"></i> Quietness</span>
+                                        <span id="score-val-quiet">0%</span>
+                                    </div>
+                                    <div style="height: 6px; background: rgba(255, 255, 255, 0.05); border-radius: 3px; overflow: hidden;">
+                                        <div id="score-bar-quiet" style="height: 100%; width: 0%; background: #3b82f6; border-radius: 3px; transition: width 0.5s ease-out;"></div>
+                                    </div>
+                                </div>
+                                <div class="score-item">
+                                    <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 2px;">
+                                        <span><i class="fa-solid fa-shield-halved" style="color: #fbbf24; margin-right: 4px;"></i> Night Safety</span>
+                                        <span id="score-val-safety">0%</span>
+                                    </div>
+                                    <div style="height: 6px; background: rgba(255, 255, 255, 0.05); border-radius: 3px; overflow: hidden;">
+                                        <div id="score-bar-safety" style="height: 100%; width: 0%; background: #f59e0b; border-radius: 3px; transition: width 0.5s ease-out;"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="list-section" style="margin-top: 24px;">
+                            <div class="section-title">
+                                <h3>Comments</h3>
+                                <span class="badge" id="comment-thread-count">0</span>
+                            </div>
+                            <div class="comments-thread" id="details-comments-thread" style="margin-top: 10px; max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;">
+                                <!-- Comments will be loaded here -->
+                            </div>
+                            
+                            <form id="form-add-comment" class="comment-form" style="margin-top: 16px; display: flex; flex-direction: column; gap: 8px;">
+                                <div class="form-group">
+                                    <textarea id="comment-content" placeholder="Share your experience or qualitative tag details..." rows="2" required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm" style="align-self: flex-end;">
+                                    <i class="fa-solid fa-paper-plane"></i> Post Comment
+                                </button>
+                                <p class="auth-warning hidden" id="comments-auth-warning">Please login to write a comment.</p>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Tab: Draw Segment -->
+                <section class="tab-panel" id="panel-draw">
+                    <div class="alert alert-info">
+                        <i class="fa-solid fa-circle-info"></i>
+                        <span>Click on the map to drop checkpoints. A segment requires <strong>at least 3 checkpoints</strong>.</span>
+                    </div>
+
+                    <div class="draw-stats">
+                        <div class="stat-card">
+                            <span class="stat-val" id="draw-checkpoint-count">0</span>
+                            <span class="stat-lbl">Checkpoints</span>
+                        </div>
+                        <button class="btn btn-secondary btn-sm" id="btn-clear-draw" disabled>
+                            <i class="fa-solid fa-trash-can"></i> Clear Map
+                        </button>
+                    </div>
+
+                    <!-- Snap to Roads Switcher Option -->
+                    <div class="form-group" style="margin-top: 14px; margin-bottom: 14px; padding: 0 4px;">
+                        <label class="switch-container" style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--text-secondary);">
+                            <input type="checkbox" id="draw-snap-roads" checked style="width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer;">
+                            <span>Snap checkpoints to roads (OSRM)</span>
+                        </label>
+                    </div>
+
+                    <form class="sidebar-form" id="form-draw-segment">
+                        <div class="form-group">
+                            <label for="draw-name">Segment Name</label>
+                            <input type="text" id="draw-name" placeholder="e.g. Riverbank Shaded Path" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="draw-desc">Description</label>
+                            <textarea id="draw-desc" placeholder="Describe the segment context (pavement type, safety, amenities)..." rows="3"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="draw-tags">Tags (comma-separated)</label>
+                            <input type="text" id="draw-tags" placeholder="e.g. scenic, shaded, flat">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-full" id="btn-save-segment" disabled>
+                            <i class="fa-solid fa-floppy-disk"></i> Save Segment
+                        </button>
+                        <p class="auth-warning hidden" id="draw-auth-warning">Please login/register to save segments.</p>
+                    </form>
+                </section>
+
+                <!-- Tab: Stitch Route -->
+                <section class="tab-panel" id="panel-stitch">
+                    <div id="stitch-initial-state">
+                        <div class="alert alert-info">
+                            <i class="fa-solid fa-circle-info"></i>
+                            <span>Select a segment from the <strong>Explore</strong> tab or click on one below to start stitching.</span>
+                        </div>
+                        <div class="card-list" id="stitch-start-segments-list">
+                            <!-- Quick start segment options -->
+                        </div>
+                    </div>
+
+                    <div id="stitch-active-state" class="hidden">
+                        <div class="stitch-header">
+                            <h4>Active Stitched Route</h4>
+                            <button class="btn-icon" id="btn-reset-stitch" title="Reset Stitching">
+                                <i class="fa-solid fa-rotate-left"></i>
+                            </button>
+                        </div>
+                        
+                        <div class="stitched-timeline" id="stitched-segments-timeline">
+                            <!-- Chronological order of segments in current route -->
+                        </div>
+
+                        <div class="list-section" style="margin-top: 16px;">
+                            <div class="section-title">
+                                <h3>Connectable Candidates</h3>
+                                <span class="badge badge-indigo" id="candidate-count">0</span>
+                            </div>
+                            <div class="radius-slider-container">
+                                <label for="proximity-radius">Proximity Radius: <span id="radius-val">300</span>m</label>
+                                <input type="range" id="proximity-radius" min="100" max="1000" step="50" value="300">
+                            </div>
+                            <div class="card-list select-list" id="stitch-candidates-list">
+                                <!-- Dynamically loaded nearby segments -->
+                                <div class="empty-state">No nearby connectable segments found. Try increasing the radius.</div>
+                            </div>
+                        </div>
+
+                        <form class="sidebar-form" id="form-save-route" style="margin-top: 24px;">
+                            <div class="form-group">
+                                <label for="route-name">Route Name</label>
+                                <input type="text" id="route-name" placeholder="e.g. MIT Waterfront Commute" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="route-desc">Description</label>
+                                <textarea id="route-desc" placeholder="Describe the stitched route..." rows="3"></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-full" id="btn-save-route" disabled>
+                                <i class="fa-solid fa-route"></i> Save Stitched Route
+                            </button>
+                            <p class="auth-warning hidden" id="stitch-auth-warning">Please login/register to save routes.</p>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- Tab: Directions Navigate -->
+                <section class="tab-panel" id="panel-directions">
+                    <div class="alert alert-info" style="margin-bottom: 14px;">
+                        <i class="fa-solid fa-circle-info"></i>
+                        <span>Enter start and destination address. Or click the map pin icon to click coordinates directly on the map!</span>
+                    </div>
+
+                    <div class="sidebar-form">
+                        <div class="form-group">
+                            <label for="dir-start">Starting Point</label>
+                            <div style="display: flex; gap: 6px;">
+                                <input type="text" id="dir-start" placeholder="Type start address..." style="flex: 1; font-size: 13px; padding: 10px;">
+                                <button class="btn btn-secondary btn-icon" id="btn-pick-start" title="Choose on map" style="padding: 10px; width: 40px; display: flex; align-items: center; justify-content: center;">
+                                    <i class="fa-solid fa-map-pin"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-top: 10px;">
+                            <label for="dir-end">Destination</label>
+                            <div style="display: flex; gap: 6px;">
+                                <input type="text" id="dir-end" placeholder="Type destination address..." style="flex: 1; font-size: 13px; padding: 10px;">
+                                <button class="btn btn-secondary btn-icon" id="btn-pick-end" title="Choose on map" style="padding: 10px; width: 40px; display: flex; align-items: center; justify-content: center;">
+                                    <i class="fa-solid fa-map-pin"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary w-full" id="btn-find-directions" style="margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; font-weight: 600;">
+                            <i class="fa-solid fa-magnifying-glass-location"></i> Find Directions
+                        </button>
+                    </div>
+
+                    <div id="dir-results-view" class="hidden" style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 16px;">
+                        <div class="route-stats-summary" style="padding: 12px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); border-radius: 8px; display: flex; flex-direction: column; gap: 10px;">
+                            <div style="display: flex; justify-content: space-around; text-align: center;">
+                                <div>
+                                    <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Distance</div>
+                                    <div id="dir-stat-distance" style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin-top: 2px;">0.0 km</div>
+                                </div>
+                                <div style="border-left: 1px solid var(--border-color);"></div>
+                                <div>
+                                    <div style="font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Walk Time</div>
+                                    <div id="dir-stat-time" style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin-top: 2px;">0 mins</div>
+                                </div>
+                            </div>
+                            <button class="btn btn-primary w-full" id="btn-start-dir-walk-sim" style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; font-weight: 600;">
+                                <i class="fa-solid fa-person-walking"></i> Start Walk Simulator
+                            </button>
+                        </div>
+
+                        <!-- Qualitative Scorecard for custom route -->
+                        <div class="scorecard-section" style="margin-top: 20px;">
+                            <h4 style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 8px;">Qualitative Route Scorecard</h4>
+                            <div style="display: flex; flex-direction: column; gap: 8px;">
+                                <div class="score-item">
+                                    <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 2px;">
+                                        <span><i class="fa-solid fa-mountain-sun" style="color: #a78bfa; margin-right: 4px;"></i> Scenic Index</span>
+                                        <span id="dir-score-val-scenic">0%</span>
+                                    </div>
+                                    <div style="height: 6px; background: rgba(255, 255, 255, 0.05); border-radius: 3px; overflow: hidden;">
+                                        <div id="dir-score-bar-scenic" style="height: 100%; width: 0%; background: #8b5cf6; border-radius: 3px; transition: width 0.5s ease-out;"></div>
+                                    </div>
+                                </div>
+                                <div class="score-item">
+                                    <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 2px;">
+                                        <span><i class="fa-solid fa-tree" style="color: #34d399; margin-right: 4px;"></i> Shade & Greenery</span>
+                                        <span id="dir-score-val-shade">0%</span>
+                                    </div>
+                                    <div style="height: 6px; background: rgba(255, 255, 255, 0.05); border-radius: 3px; overflow: hidden;">
+                                        <div id="dir-score-bar-shade" style="height: 100%; width: 0%; background: #10b981; border-radius: 3px; transition: width 0.5s ease-out;"></div>
+                                    </div>
+                                </div>
+                                <div class="score-item">
+                                    <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 2px;">
+                                        <span><i class="fa-solid fa-volume-xmark" style="color: #60a5fa; margin-right: 4px;"></i> Quietness</span>
+                                        <span id="dir-score-val-quiet">0%</span>
+                                    </div>
+                                    <div style="height: 6px; background: rgba(255, 255, 255, 0.05); border-radius: 3px; overflow: hidden;">
+                                        <div id="dir-score-bar-quiet" style="height: 100%; width: 0%; background: #3b82f6; border-radius: 3px; transition: width 0.5s ease-out;"></div>
+                                    </div>
+                                </div>
+                                <div class="score-item">
+                                    <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 2px;">
+                                        <span><i class="fa-solid fa-shield-halved" style="color: #fbbf24; margin-right: 4px;"></i> Night Safety</span>
+                                        <span id="dir-score-val-safety">0%</span>
+                                    </div>
+                                    <div style="height: 6px; background: rgba(255, 255, 255, 0.05); border-radius: 3px; overflow: hidden;">
+                                        <div id="dir-score-bar-safety" style="height: 100%; width: 0%; background: #f59e0b; border-radius: 3px; transition: width 0.5s ease-out;"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </aside>
+
+        <!-- Top Right User Account State Widget -->
+        <div class="user-widget glassmorphic" id="user-widget">
+            <!-- Populated via Javascript -->
+            <button class="btn btn-secondary btn-sm" id="btn-open-login">
+                <i class="fa-solid fa-right-to-bracket"></i> Login
+            </button>
+            <button class="btn btn-primary btn-sm" id="btn-open-register">
+                Register
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Modal: Login -->
+    <div class="modal-overlay hidden" id="modal-login">
+        <div class="modal-card glassmorphic">
+            <div class="modal-header">
+                <h2>Login to StitchMaps</h2>
+                <button class="btn-close" id="btn-close-login"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="form-login">
+                <div class="form-group">
+                    <label for="login-username">Username</label>
+                    <input type="text" id="login-username" required>
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" required>
+                </div>
+                <div class="modal-error hidden" id="login-error"></div>
+                <button type="submit" class="btn btn-primary w-full" style="margin-top: 16px;">Log In</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Register -->
+    <div class="modal-overlay hidden" id="modal-register">
+        <div class="modal-card glassmorphic">
+            <div class="modal-header">
+                <h2>Create Account</h2>
+                <button class="btn-close" id="btn-close-register"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="form-register">
+                <div class="form-group">
+                    <label for="register-username">Username</label>
+                    <input type="text" id="register-username" required>
+                </div>
+                <div class="form-group">
+                    <label for="register-email">Email Address</label>
+                    <input type="email" id="register-email" required>
+                </div>
+                <div class="form-group">
+                    <label for="register-password">Password</label>
+                    <input type="password" id="register-password" required>
+                </div>
+                <div class="modal-error hidden" id="register-error"></div>
+                <button type="submit" class="btn btn-primary w-full" style="margin-top: 16px;">Create Account</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Walk Navigation HUD Overlay -->
+    <div id="navigation-hud" class="hidden">
+        <div class="hud-container glassmorphic">
+            <!-- HUD Header -->
+            <div class="hud-header" style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
+                <div class="hud-title-block" style="display: flex; align-items: center; gap: 8px;">
+                    <span class="hud-pulse-dot" style="width: 8px; height: 8px; background: #ef4444; border-radius: 50%; box-shadow: 0 0 8px #ef4444; display: inline-block;"></span>
+                    <h3 style="font-family: var(--font-heading); font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-primary);">Simulation Mode</h3>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="btn-exit-hud" style="padding: 4px 10px; font-size: 11px;">
+                    <i class="fa-solid fa-xmark"></i> Exit Walk
+                </button>
+            </div>
+            
+            <!-- HUD Body Cards -->
+            <div class="hud-body" style="margin-top: 14px; display: flex; flex-direction: column; gap: 12px;">
+                <div class="hud-card main-step" style="padding: 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px;">
+                    <span class="hud-card-lbl" style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Active Path Segment</span>
+                    <h2 id="hud-current-segment-name" style="font-family: var(--font-heading); font-size: 16px; font-weight: 700; margin-top: 4px; color: var(--primary-light);">Segment Name</h2>
+                    <p id="hud-current-segment-desc" style="font-size: 12px; color: var(--text-secondary); margin-top: 4px; line-height: 1.4;"></p>
+                    <div class="tags-container" id="hud-current-tags" style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px;"></div>
+                </div>
+                
+                <div class="hud-stats-row" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+                    <div class="hud-card" style="padding: 10px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px; text-align: center;">
+                        <span class="hud-card-lbl" style="font-size: 9px; color: var(--text-muted); text-transform: uppercase; display: block; margin-bottom: 4px;"><i class="fa-solid fa-person-running"></i> Speed</span>
+                        <span id="hud-stat-speed" class="hud-card-val" style="font-size: 13px; font-weight: 700; color: var(--text-primary);">1.4 m/s</span>
+                    </div>
+                    <div class="hud-card" style="padding: 10px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px; text-align: center;">
+                        <span class="hud-card-lbl" style="font-size: 9px; color: var(--text-muted); text-transform: uppercase; display: block; margin-bottom: 4px;"><i class="fa-solid fa-arrows-left-right"></i> Left</span>
+                        <span id="hud-stat-distance-left" class="hud-card-val" style="font-size: 13px; font-weight: 700; color: var(--text-primary);">0 m</span>
+                    </div>
+                    <div class="hud-card" style="padding: 10px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px; text-align: center;">
+                        <span class="hud-card-lbl" style="font-size: 9px; color: var(--text-muted); text-transform: uppercase; display: block; margin-bottom: 4px;"><i class="fa-solid fa-clock"></i> Time</span>
+                        <span id="hud-stat-time-left" class="hud-card-val" style="font-size: 13px; font-weight: 700; color: var(--text-primary);">0m 0s</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- HUD Simulation Controls -->
+            <div class="hud-controls" style="margin-top: 14px; display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+                <div class="slider-row" style="width: 100%;">
+                    <input type="range" id="hud-progress-slider" min="0" max="100" value="0" style="width: 100%; accent-color: var(--primary); cursor: pointer; background: rgba(255,255,255,0.05); height: 6px; border-radius: 3px;">
+                </div>
+                <div class="hud-buttons-row" style="display: flex; align-items: center; justify-content: space-between;">
+                    <button class="btn btn-primary btn-sm" id="btn-hud-play-pause" style="padding: 6px 12px; display: flex; align-items: center; gap: 6px;">
+                        <i class="fa-solid fa-pause" id="hud-play-icon"></i> <span id="hud-play-text">Pause</span>
+                    </button>
+                    
+                    <div class="speed-multiplier-box" style="display: flex; align-items: center; gap: 4px;">
+                        <button class="btn btn-secondary btn-xs active-speed" data-speed="1" style="padding: 3px 6px; font-size: 10px;">1x</button>
+                        <button class="btn btn-secondary btn-xs" data-speed="5" style="padding: 3px 6px; font-size: 10px;">5x</button>
+                        <button class="btn btn-secondary btn-xs" data-speed="10" style="padding: 3px 6px; font-size: 10px;">10x</button>
+                        <button class="btn btn-secondary btn-xs" data-speed="25" style="padding: 3px 6px; font-size: 10px;">25x</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet Map JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Frontend Application Logic -->
+    <script src="/static/app.js"></script>
+</body>
+</html>
