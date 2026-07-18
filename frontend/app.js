@@ -43,7 +43,7 @@ const state = {
 // --- Map Initialization ---
 const map = L.map('map', {
     zoomControl: false 
-}).setView([42.3601, -71.0942], 15); // Centered around MIT Campus
+}).setView([17.5095, 78.3672], 17); // Centered around RDB Coconut Grove, Miyapur
 
 L.control.zoom({ position: 'topright' }).addTo(map);
 
@@ -1051,17 +1051,17 @@ document.querySelectorAll('.nav-tab').forEach(tab => {
 });
 
 // --- Preset Location Switcher Logic ---
-document.getElementById('preset-boston').addEventListener('click', () => {
-    setActivePreset('boston', [42.3601, -71.0942]);
+document.getElementById('preset-coconutgrove').addEventListener('click', () => {
+    setActivePreset('coconutgrove', [17.5095, 78.3672], 17);
 });
-document.getElementById('preset-hyderabad').addEventListener('click', () => {
-    setActivePreset('hyderabad', [17.4968, 78.3614]);
+document.getElementById('preset-miyapur').addEventListener('click', () => {
+    setActivePreset('miyapur', [17.4968, 78.3614], 15);
 });
 
-function setActivePreset(presetName, latlng) {
+function setActivePreset(presetName, latlng, zoom = 15) {
     document.querySelectorAll('.btn-preset').forEach(b => b.classList.remove('active'));
     document.getElementById(`preset-${presetName}`).classList.add('active');
-    map.flyTo(latlng, 15, { animate: true, duration: 1.5 });
+    map.flyTo(latlng, zoom, { animate: true, duration: 1.5 });
 }
 
 // --- Quick Tag Pills Filter Toggle logic ---
@@ -1397,6 +1397,17 @@ function updateSimHUDUI(index) {
         } else {
             tagsContainer.innerHTML = '';
         }
+
+        // Voice guidance voice narration trigger
+        if (typeof voiceGuidanceEnabled !== 'undefined' && voiceGuidanceEnabled && window.speechSynthesis) {
+            if (state.lastSpokenSegmentName !== activeSegment.name) {
+                window.speechSynthesis.cancel();
+                const msg = new SpeechSynthesisUtterance(`Now entering: ${activeSegment.name}. ${activeSegment.desc || ''}`);
+                msg.rate = 0.95;
+                window.speechSynthesis.speak(msg);
+                state.lastSpokenSegmentName = activeSegment.name;
+            }
+        }
     }
 }
 
@@ -1423,6 +1434,10 @@ function stopWalkSimulation() {
         map.removeLayer(state.simMarker);
         state.simMarker = null;
     }
+    if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+    }
+    state.lastSpokenSegmentName = null;
     document.getElementById('navigation-hud').classList.add('hidden');
     document.querySelector('.sidebar').style.transform = ''; 
 }
@@ -1748,4 +1763,52 @@ function formatDate(isoStr) {
 document.addEventListener('DOMContentLoaded', () => {
     fetchUserInfo();
     loadExploreData();
+});
+
+// --- Fluid Demonstration Enhancements ---
+let voiceGuidanceEnabled = true;
+let isTilted = false;
+
+// 3D Perspective Tilt Control
+document.getElementById('basemap-tilt').addEventListener('click', () => {
+    isTilted = !isTilted;
+    const container = document.querySelector('.app-container');
+    const btn = document.getElementById('basemap-tilt');
+    if (isTilted) {
+        container.classList.add('map-tilted');
+        btn.classList.add('active-basemap');
+    } else {
+        container.classList.remove('map-tilted');
+        btn.classList.remove('active-basemap');
+    }
+});
+
+// Voice Guidance Toggle
+document.getElementById('btn-hud-voice').addEventListener('click', () => {
+    voiceGuidanceEnabled = !voiceGuidanceEnabled;
+    const btn = document.getElementById('btn-hud-voice');
+    if (voiceGuidanceEnabled) {
+        btn.innerHTML = '<i class="fa-solid fa-volume-high"></i> Voice: On';
+        btn.classList.remove('btn-secondary');
+        btn.classList.add('btn-primary');
+    } else {
+        btn.innerHTML = '<i class="fa-solid fa-volume-xmark"></i> Voice: Off';
+        btn.classList.remove('btn-primary');
+        btn.classList.add('btn-secondary');
+        if (window.speechSynthesis) {
+            window.speechSynthesis.cancel();
+        }
+    }
+});
+
+// Ambient Weather Simulator Options
+document.querySelectorAll('.weather-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.weather-btn').forEach(b => b.classList.remove('active-weather'));
+        btn.classList.add('active-weather');
+        
+        const weather = btn.getAttribute('data-weather');
+        const overlay = document.getElementById('weather-overlay');
+        overlay.className = `weather-${weather}`;
+    });
 });

@@ -1,5 +1,8 @@
 import uuid
 from datetime import datetime
+import urllib.request
+import json
+import time
 from geoalchemy2.elements import WKTElement
 from sqlalchemy.orm import Session
 
@@ -38,99 +41,16 @@ def seed_data():
             tags_cache[clean_name] = tag
             return tag
 
-        # 3. Define MIT segments & Miyapur segments
+        # Clean existing routes, segments, tags to start fresh
+        db.query(RouteSegment).delete()
+        db.query(Route).delete()
+        db.query(Segment).delete()
+        db.query(Tag).delete()
+        db.commit()
+        print("Cleared old database tables.")
+
+        # 3. Define Miyapur & RDB Coconut Grove segments
         raw_segments = [
-            # --- Boston, MIT campus segments ---
-            {
-                "name": "Infinite Corridor Walk",
-                "description": "Walk through the main building corridor, connecting the Dome to Mass Ave. Great for rainy days.",
-                "checkpoints": [(42.3592, -71.0931), (42.3595, -71.0938), (42.3598, -71.0945)],
-                "tags": ["scenic", "indoor", "flat", "historic"]
-            },
-            {
-                "name": "Mass Ave South Corridor",
-                "description": "Main sidewalk path along Mass Ave, connect building 7 to the Student Center.",
-                "checkpoints": [(42.3598, -71.0945), (42.3594, -71.0946), (42.3590, -71.0948)],
-                "tags": ["busy", "flat", "wellLit"]
-            },
-            {
-                "name": "Killian Lawn Promenade",
-                "description": "Scenic lawn walk with full views of the Great Dome, starting from Memorial Drive.",
-                "checkpoints": [(42.3579, -71.0925), (42.3585, -71.0928), (42.3592, -71.0931)],
-                "tags": ["scenic", "shaded", "quiet"]
-            },
-            {
-                "name": "Charles River Esplanade East",
-                "description": "Waterfront walk along Memorial Drive, starting at Harvard Bridge toward Walker Memorial.",
-                "checkpoints": [(42.3575, -71.0926), (42.3582, -71.0910), (42.3589, -71.0894)],
-                "tags": ["scenic", "windy", "running", "flat"]
-            },
-            {
-                "name": "Walker Memorial to Stata Center",
-                "description": "Connect the waterfront student center to the Stata Center along Ames Street.",
-                "checkpoints": [(42.3589, -71.0894), (42.3603, -71.0900), (42.3617, -71.0906)],
-                "tags": ["shaded", "flat", "architecture"]
-            },
-            {
-                "name": "Stata Crazy Path",
-                "description": "Windy path around the architectural marvels of the Ray and Maria Stata Center.",
-                "checkpoints": [(42.3617, -71.0906), (42.3612, -71.0897), (42.3621, -71.0877)],
-                "tags": ["architecture", "flat", "scenic"]
-            },
-            {
-                "name": "Kendall Station Connector",
-                "description": "Short walk through the tech plaza to the Kendall Square MBTA station.",
-                "checkpoints": [(42.3621, -71.0877), (42.3624, -71.0869), (42.3624, -71.0861)],
-                "tags": ["busy", "wellLit", "subway"]
-            },
-            {
-                "name": "Vassar Street Bike Path",
-                "description": "Separate cycle track and pedestrian path along Vassar St, connecting Mass Ave to Stata.",
-                "checkpoints": [(42.3598, -71.0945), (42.3611, -71.0919), (42.3617, -71.0906)],
-                "tags": ["bikeLane", "flat", "wellLit"]
-            },
-            {
-                "name": "Kresge Oval Green Path",
-                "description": "Relaxing lawn walkway next to Kresge Auditorium and the MIT Chapel.",
-                "checkpoints": [(42.3590, -71.0948), (42.3584, -71.0953), (42.3580, -71.0957)],
-                "tags": ["shaded", "quiet", "scenic"]
-            },
-            {
-                "name": "Amherst Alley Walk",
-                "description": "Quiet pathway behind student dorms leading up to the Harvard Bridge entrance.",
-                "checkpoints": [(42.3580, -71.0957), (42.3575, -71.0948), (42.3575, -71.0926)],
-                "tags": ["quiet", "shaded", "safeAtNight"]
-            },
-            {
-                "name": "Harvard Bridge Crossing",
-                "description": "Stunning crossing over the Charles River. Windy but offers the best skyline view of Boston.",
-                "checkpoints": [(42.3575, -71.0926), (42.3548, -71.0913), (42.3521, -71.0900)],
-                "tags": ["scenic", "windy", "running"]
-            },
-            {
-                "name": "East Campus Courtyard Walk",
-                "description": "A quiet shaded courtyard walk between dorm buildings to the Media Lab.",
-                "checkpoints": [(42.3589, -71.0894), (42.3596, -71.0886), (42.3603, -71.0877)],
-                "tags": ["architecture", "shaded", "quiet"]
-            },
-            {
-                "name": "Kendall Media Lab Shortcut",
-                "description": "Sidewalk shortcut past the Media Lab to the Kendall MBTA entrance.",
-                "checkpoints": [(42.3603, -71.0877), (42.3614, -71.0869), (42.3624, -71.0861)],
-                "tags": ["shaded", "flat", "wellLit"]
-            },
-            {
-                "name": "Vassar North Athletic Walk",
-                "description": "Path along the athletic field perimeter leading to West Campus dorms.",
-                "checkpoints": [(42.3590, -71.0948), (42.3601, -71.0965), (42.3609, -71.0982)],
-                "tags": ["flat", "quiet"]
-            },
-            {
-                "name": "Vassar West Perimeter",
-                "description": "Sidewalk run connecting the westmost campus dorms back to Kresge chapel lawn.",
-                "checkpoints": [(42.3609, -71.0982), (42.3595, -71.0991), (42.3580, -71.0957)],
-                "tags": ["running", "flat", "quiet"]
-            },
             # --- Hyderabad, Miyapur segments ---
             {
                 "name": "Miyapur Metro Sidewalk",
@@ -167,8 +87,56 @@ def seed_data():
                 "description": "Paved sidewalk pathway heading from the Calvary Temple junction south towards the main markets.",
                 "checkpoints": [(17.4980, 78.3680), (17.4940, 78.3685), (17.4912, 78.3610)],
                 "tags": ["shortcut", "busy", "wellLit"]
+            },
+            # --- RDB Coconut Grove, Miyapur segments ---
+            {
+                "name": "Coconut Grove Main Gate to Clubhouse",
+                "description": "Paved straightline walk connecting the main entrance gate to the grand clubhouse.",
+                "checkpoints": [(17.5090, 78.3670), (17.5093, 78.3672), (17.5095, 78.3675)],
+                "tags": ["shaded", "wellLit", "paved", "flat"]
+            },
+            {
+                "name": "Clubhouse to Swimming Pool Promenade",
+                "description": "Scenic quiet path winding along the central lawns from the clubhouse to the swimming pool area.",
+                "checkpoints": [(17.5095, 78.3675), (17.5098, 78.3673), (17.5100, 78.3672)],
+                "tags": ["scenic", "shaded", "quiet", "paved"]
+            },
+            {
+                "name": "Swimming Pool to Main Gate Shortcut",
+                "description": "A direct straightline walkway connecting the swimming pool area back to the main entrance.",
+                "checkpoints": [(17.5100, 78.3672), (17.5095, 78.3669), (17.5090, 78.3670)],
+                "tags": ["shaded", "quiet", "flat"]
+            },
+            {
+                "name": "Coconut Grove Outer Jogging Track",
+                "description": "A continuous boundary loop running path surrounding the entire RDB Coconut Grove society gardens and towers.",
+                "checkpoints": [(17.5088, 78.3678), (17.5090, 78.3668), (17.5095, 78.3665), (17.5100, 78.3672), (17.5098, 78.3679), (17.5088, 78.3678)],
+                "tags": ["scenic", "running", "shaded", "quiet"]
+            },
+            {
+                "name": "Sports Arena to Eastern Walkway",
+                "description": "Pedestrian corridor linking the tennis and basketball sports courts to the eastern residential blocks.",
+                "checkpoints": [(17.5098, 78.3679), (17.5093, 78.3679), (17.5088, 78.3678)],
+                "tags": ["quiet", "flat", "wellLit"]
             }
         ]
+
+        def get_osrm_snapped_path(checkpoints):
+            coords_string = ";".join([f"{lng},{lat}" for lat, lng in checkpoints])
+            url = f"https://router.project-osrm.org/route/v1/foot/{coords_string}?overview=full&geometries=geojson"
+            try:
+                req = urllib.request.Request(
+                    url,
+                    headers={'User-Agent': 'StitchMaps-Seeding-Agent/1.0'}
+                )
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    res = json.loads(r.read().decode())
+                    if res.get("code") == "Ok" and res.get("routes"):
+                        coords = res["routes"][0]["geometry"]["coordinates"]
+                        return [(lat, lng) for lng, lat in coords]
+            except Exception as e:
+                print(f"OSRM snapping failed for segment: {e}")
+            return checkpoints
 
         seeded_count = 0
         for s_data in raw_segments:
@@ -177,14 +145,18 @@ def seed_data():
             if existing_seg:
                 continue
 
+            print(f"Snapping segment '{s_data['name']}' to road network...")
+            snapped_checkpoints = get_osrm_snapped_path(s_data["checkpoints"])
+            time.sleep(0.3)
+
             # Convert (lat, lng) to (lng, lat) for WKT
-            line_coords = ", ".join([f"{lng} {lat}" for lat, lng in s_data["checkpoints"]])
+            line_coords = ", ".join([f"{lng} {lat}" for lat, lng in snapped_checkpoints])
             line_wkt = f"LINESTRING({line_coords})"
             
-            start_lat, start_lng = s_data["checkpoints"][0]
+            start_lat, start_lng = snapped_checkpoints[0]
             start_wkt = f"POINT({start_lng} {start_lat})"
             
-            end_lat, end_lng = s_data["checkpoints"][-1]
+            end_lat, end_lng = snapped_checkpoints[-1]
             end_wkt = f"POINT({end_lng} {end_lat})"
             
             tag_objs = [get_or_create_tag(t) for t in s_data["tags"]]
@@ -196,7 +168,7 @@ def seed_data():
                 geom=WKTElement(line_wkt, srid=4326),
                 start_point=WKTElement(start_wkt, srid=4326),
                 end_point=WKTElement(end_wkt, srid=4326),
-                checkpoint_count=len(s_data["checkpoints"]),
+                checkpoint_count=len(snapped_checkpoints),
                 tags=tag_objs
             )
             db.add(segment)
@@ -226,26 +198,26 @@ def seed_data():
                 db.add(RouteSegment(route_id=new_route.id, segment_id=seg2.id, order_index=1))
                 print(f"Stitched route '{miyapur_route_name}' seeded successfully.")
 
-        # Presets - MIT Route
-        mit_route_name = "Infinite Dome to Student Center Loop"
-        existing_mit_route = db.query(Route).filter(Route.name == mit_route_name).first()
-        if not existing_mit_route:
-            mseg1 = db.query(Segment).filter(Segment.name == "Killian Lawn Promenade").first()
-            mseg2 = db.query(Segment).filter(Segment.name == "Infinite Corridor Walk").first()
-            mseg3 = db.query(Segment).filter(Segment.name == "Mass Ave South Corridor").first()
-            if mseg1 and mseg2 and mseg3:
+        # Presets - Coconut Grove Loop Route
+        cg_route_name = "Coconut Grove Grand Loop Walk"
+        existing_cg_route = db.query(Route).filter(Route.name == cg_route_name).first()
+        if not existing_cg_route:
+            cseg1 = db.query(Segment).filter(Segment.name == "Coconut Grove Main Gate to Clubhouse").first()
+            cseg2 = db.query(Segment).filter(Segment.name == "Clubhouse to Swimming Pool Promenade").first()
+            cseg3 = db.query(Segment).filter(Segment.name == "Swimming Pool to Main Gate Shortcut").first()
+            if cseg1 and cseg2 and cseg3:
                 new_route = Route(
-                    name=mit_route_name,
-                    description="A wonderful scenic loop passing the Great Lawn, through the Infinite Corridor, and down Mass Ave to the Student Center.",
+                    name=cg_route_name,
+                    description="A grand tour loop of RDB Coconut Grove starting at the main gate, checking out the clubhouse and pool, and returning via the shortcut.",
                     creator_id=user.id
                 )
                 db.add(new_route)
                 db.flush()
                 
-                db.add(RouteSegment(route_id=new_route.id, segment_id=mseg1.id, order_index=0))
-                db.add(RouteSegment(route_id=new_route.id, segment_id=mseg2.id, order_index=1))
-                db.add(RouteSegment(route_id=new_route.id, segment_id=mseg3.id, order_index=2))
-                print(f"Stitched route '{mit_route_name}' seeded successfully.")
+                db.add(RouteSegment(route_id=new_route.id, segment_id=cseg1.id, order_index=0))
+                db.add(RouteSegment(route_id=new_route.id, segment_id=cseg2.id, order_index=1))
+                db.add(RouteSegment(route_id=new_route.id, segment_id=cseg3.id, order_index=2))
+                print(f"Stitched route '{cg_route_name}' seeded successfully.")
 
         db.commit()
         print("Database seeding completed.")
